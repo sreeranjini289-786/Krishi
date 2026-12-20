@@ -2,8 +2,20 @@
 <html lang="ml">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>കൃഷി (Krishi) — Rubber & Coconut Plantation Accounting</title>
+
+  <!-- PWA / App look -->
+  <meta name="theme-color" content="#065f46" />
+  <meta name="description" content="റബ്ബർ & തെങ്ങ് തോട്ടം അക്കൗണ്ടിംഗ്" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="കൃഷി" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,9 +24,16 @@
   <style>
     body {
       font-family: 'Noto Sans Malayalam', 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Phone safe areas (notch / home bar) when installed as an app */
+    header.sticky { padding-top: env(safe-area-inset-top); }
+    #mobileNav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
+    /* Stop iOS zooming into inputs */
+    @media (max-width: 640px) { input, select { font-size: 16px !important; } }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
@@ -97,6 +116,36 @@
   <!-- Toast Message -->
   <div id="toast" class="hidden fixed bottom-20 md:bottom-6 right-4 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-sm z-50 transition"></div>
 
+  <!-- First-run Setup (who owns this phone?) -->
+  <div id="setupModal" class="hidden fixed inset-0 bg-emerald-900 z-[60] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-4xl">🌿</div>
+        <h3 class="font-bold text-lg mt-1">കൃഷി-ലേക്ക് സ്വാഗതം</h3>
+        <p class="text-xs text-slate-500 mt-1">ഈ ഫോൺ ആരാണ് ഉപയോഗിക്കുന്നത്? / Who uses this phone?</p>
+      </div>
+      <div id="setupChoice" class="space-y-3">
+        <button onclick="showOwnerSetup()" class="w-full p-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-left transition">
+          <div class="font-semibold text-sm">👑 ഞാൻ ഓണർ (Owner)</div>
+          <div class="text-xs text-slate-500">സ്വന്തം PIN സെറ്റ് ചെയ്യുക</div>
+        </button>
+        <button onclick="setRole('tapper')" class="w-full p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-left transition">
+          <div class="font-semibold text-sm">🧑‍🌾 ഞാൻ ടാപ്പർ (Tapper)</div>
+          <div class="text-xs text-slate-500">ഹാജർ & കൂലി മാത്രം — PIN ആവശ്യമില്ല</div>
+        </button>
+      </div>
+      <div id="setupOwner" class="hidden space-y-3">
+        <div class="text-sm font-semibold">👑 ഓണർ PIN സെറ്റ് ചെയ്യുക (4–8 അക്കം)</div>
+        <input id="setupPin1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="പുതിയ PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="PIN വീണ്ടും നൽകുക" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <div class="flex gap-2">
+          <button onclick="hideOwnerSetup()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-semibold">←</button>
+          <button onclick="saveOwnerSetup()" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold">സേവ് ചെയ്യുക</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Role Switch Modal -->
   <div id="roleModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
@@ -104,7 +153,6 @@
         <h3 class="font-bold text-lg" data-i18n="switchRole">റോൾ മാറ്റുക</h3>
         <button onclick="closeRoleModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
       </div>
-      <p class="text-xs text-slate-500" data-i18n="authPlaceholder">Google Auth-ready ഡെമോ ആക്സസ്. യഥാർത്ഥ ക്ലൗഡ് സിങ്കിൽ Firebase/Supabase Gmail ലോഗിൻ ബന്ധിപ്പിക്കാം.</p>
       <div class="space-y-3">
         <button onclick="setRole('tapper')" class="w-full p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 flex items-center justify-between text-left transition">
           <div>
@@ -114,9 +162,9 @@
           <span class="text-emerald-600 text-xs font-bold">→</span>
         </button>
         <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2">
-          <div class="font-semibold text-sm">👑 <span data-i18n="ownerRole">ഓണർ (ഓണർ (Owner PIN))</span></div>
+          <div class="font-semibold text-sm">👑 <span data-i18n="ownerRole">ഓണർ (PIN)</span></div>
           <div class="flex gap-2">
-            <input id="ownerPinInput" type="password" inputmode="numeric" placeholder="PIN (ഓണർ PIN നൽകുക)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" />
+            <input id="ownerPinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" />
             <button onclick="verifyOwnerPin()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold" data-i18n="login">ലോഗിൻ</button>
           </div>
         </div>
@@ -137,7 +185,7 @@
         cocoIncome: 'തേങ്ങ വരുമാനം', cocoExpenses: 'ചെലവുകൾ',
         backupNow: 'ഇപ്പോൾ ബാക്കപ്പ് എടുക്കുക',
         notifications: 'അറിയിപ്പുകൾ', markAllRead: 'എല്ലാം വായിച്ചതായി അടയാളപ്പെടുത്തുക',
-        switchRole: 'റോൾ മാറ്റുക', tapperRole: 'ടാപ്പർ (Tapper)', ownerRole: 'ഓണർ (ഓണർ (Owner PIN))',
+        switchRole: 'റോൾ മാറ്റുക', tapperRole: 'ടാപ്പർ (Tapper)', ownerRole: 'ഓണർ (PIN)',
         tapperDesc: 'ഹാജർ, ഷീറ്റ് എണ്ണം, സ്വന്തം കൂലി ടാലി മാത്രം',
         authPlaceholder: 'Google Auth-ready ഡെമോ ആക്സസ്. ക്ലൗഡ് സിങ്കിൽ Firebase/Supabase Gmail ലോഗിൻ ചേർക്കാം.',
         login: 'ലോഗിൻ',
@@ -178,7 +226,7 @@
         nextHarvest: 'അടുത്ത തേങ്ങ വെട്ട് ഓർമ്മപ്പെടുത്തൽ',
         cocoProfit: 'തെങ്ങ് അറ്റ ലാഭം', cocoIncomeTotal: 'തേങ്ങ വരുമാനം', cocoExpenseTotal: 'തെങ്ങ് ചെലവുകൾ',
         daysLeft: 'ദിവസം ബാക്കി', overdue: 'സമയം കഴിഞ്ഞു',
-        clearDemo: 'സാമ്പിൾ ഡാറ്റ റീസെറ്റ് ചെയ്യുക',
+        clearDemo: 'എല്ലാ ഡാറ്റയും റീസെറ്റ് ചെയ്യുക',
         savedMsg: 'വിജയകരമായി സേവ് ചെയ്തു!',
         deletedMsg: 'നീക്കം ചെയ്തു.'
       },
@@ -190,7 +238,7 @@
         cocoIncome: 'Coconut Income', cocoExpenses: 'Expenses',
         backupNow: 'Backup Now',
         notifications: 'Notifications', markAllRead: 'Mark all read',
-        switchRole: 'Switch Role', tapperRole: 'Tapper', ownerRole: 'Owner (ഓണർ (Owner PIN))',
+        switchRole: 'Switch Role', tapperRole: 'Tapper', ownerRole: 'Owner (PIN)',
         tapperDesc: 'Attendance, sheet count & own wage tally only',
         authPlaceholder: 'Google Auth-ready demo access. Connect Firebase/Supabase Gmail login for live cloud sync.',
         login: 'Login',
@@ -231,7 +279,7 @@
         nextHarvest: 'Next Harvest Reminder',
         cocoProfit: 'Coconut Net Profit', cocoIncomeTotal: 'Coconut Income', cocoExpenseTotal: 'Coconut Expenses',
         daysLeft: 'days left', overdue: 'overdue',
-        clearDemo: 'Reset Sample Data',
+        clearDemo: 'Reset All Data',
         savedMsg: 'Saved successfully!',
         deletedMsg: 'Removed.'
       }
@@ -284,7 +332,11 @@
       const exp7 = new Date(now.getTime() + 5 * 86400000).toISOString();
       return {
         lang: 'ml',
-        role: 'owner',
+        role: 'setup',            // 'setup' = first run, asks Owner / Tapper
+        ownerPinHash: null,       // PIN is never stored as plain text
+        pinSalt: null,
+        pinFails: 0,
+        pinLockUntil: 0,
         module: 'rubber',
         tab: 'dashboard',
         lastBackupDate: null,
@@ -341,6 +393,7 @@
 
     let state = loadState();
     let profitChartInstance = null;
+    let deferredInstall = null;
 
     function loadState() {
       try {
@@ -352,6 +405,8 @@
           const now = Date.now();
           parsed.tempScans = parsed.tempScans.filter(s => new Date(s.expiresAt).getTime() > now);
         }
+        // Older versions had no PIN: ask the owner to set one
+        if (!parsed.ownerPinHash && parsed.role !== 'tapper') parsed.role = 'setup';
         return parsed;
       } catch (e) {
         return getSeedState();
@@ -423,7 +478,7 @@
     }
 
     // =========================================================
-    // 3. SWITCHERS & HEADER LOGIC
+    // 3. SWITCHERS, ROLE & OWNER PIN
     // =========================================================
     function setLang(lang) {
       state.lang = lang;
@@ -462,14 +517,93 @@
       closeRoleModal();
       render();
     }
-    function verifyOwnerPin() {
-      const pin = document.getElementById('ownerPinInput').value.trim();
-      if (pin === 'ഓണർ (Owner PIN)') {
-        setRole('owner');
-        showToast(state.lang === 'ml' ? 'ഓണർ മോഡിലേക്ക് മാറി' : 'Switched to Owner mode');
-      } else {
-        showToast(state.lang === 'ml' ? 'തെറ്റായ PIN (ഓണർ PIN നൽകുക ഉപയോഗിക്കുക)' : 'Invalid PIN (use ഓണർ PIN നൽകുക)');
+
+    // --- PIN helpers (PIN is stored only as a salted SHA-256 hash) ---
+    function validPin(p) { return /^[0-9]{4,8}$/.test(p); }
+
+    function randSalt() {
+      try {
+        return Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) {
+        return String(Math.random()).slice(2, 18);
       }
+    }
+
+    async function hashPin(pin, salt) {
+      const text = salt + ':' + pin;
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 5381;
+      for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+      return 'f' + h;
+    }
+
+    function showOwnerSetup() {
+      document.getElementById('setupChoice').classList.add('hidden');
+      document.getElementById('setupOwner').classList.remove('hidden');
+    }
+    function hideOwnerSetup() {
+      document.getElementById('setupOwner').classList.add('hidden');
+      document.getElementById('setupChoice').classList.remove('hidden');
+    }
+
+    async function saveOwnerSetup() {
+      const ml = state.lang === 'ml';
+      const p1 = document.getElementById('setupPin1').value.trim();
+      const p2 = document.getElementById('setupPin2').value.trim();
+      if (!validPin(p1)) return showToast(ml ? 'PIN 4 മുതൽ 8 വരെ അക്കങ്ങൾ ആയിരിക്കണം' : 'PIN must be 4–8 digits');
+      if (p1 !== p2) return showToast(ml ? 'രണ്ട് PIN-ഉം ഒരുപോലെയല്ല' : 'PINs do not match');
+      state.pinSalt = randSalt();
+      state.ownerPinHash = await hashPin(p1, state.pinSalt);
+      state.pinFails = 0;
+      state.pinLockUntil = 0;
+      document.getElementById('setupPin1').value = '';
+      document.getElementById('setupPin2').value = '';
+      setRole('owner');
+      showToast(ml ? 'ഓണർ PIN സെറ്റ് ചെയ്തു' : 'Owner PIN set');
+    }
+
+    async function verifyOwnerPin() {
+      const ml = state.lang === 'ml';
+      if (!state.ownerPinHash) {
+        return showToast(ml ? 'ഈ ഫോണിൽ ഓണർ PIN സെറ്റ് ചെയ്തിട്ടില്ല' : 'No owner PIN is set on this phone');
+      }
+      const now = Date.now();
+      if (state.pinLockUntil && now < state.pinLockUntil) {
+        const secs = Math.ceil((state.pinLockUntil - now) / 1000);
+        return showToast(ml ? `ഒരുപാട് തെറ്റായ ശ്രമങ്ങൾ. ${secs} സെക്കൻഡ് കഴിഞ്ഞ് ശ്രമിക്കുക` : `Too many attempts. Try again in ${secs}s`);
+      }
+      const pin = document.getElementById('ownerPinInput').value.trim();
+      const h = await hashPin(pin, state.pinSalt);
+      if (h === state.ownerPinHash) {
+        state.pinFails = 0;
+        state.pinLockUntil = 0;
+        setRole('owner');
+        showToast(ml ? 'ഓണർ മോഡിലേക്ക് മാറി' : 'Switched to Owner mode');
+      } else {
+        state.pinFails = (state.pinFails || 0) + 1;
+        if (state.pinFails >= 5) { state.pinLockUntil = now + 60000; state.pinFails = 0; }
+        saveState();
+        showToast(ml ? 'തെറ്റായ PIN' : 'Wrong PIN');
+      }
+    }
+
+    async function changeOwnerPin() {
+      const ml = state.lang === 'ml';
+      const cur = document.getElementById('curPin').value.trim();
+      const n1 = document.getElementById('newPin1').value.trim();
+      const n2 = document.getElementById('newPin2').value.trim();
+      const h = await hashPin(cur, state.pinSalt);
+      if (h !== state.ownerPinHash) return showToast(ml ? 'നിലവിലെ PIN തെറ്റാണ്' : 'Current PIN is wrong');
+      if (!validPin(n1)) return showToast(ml ? 'PIN 4 മുതൽ 8 വരെ അക്കങ്ങൾ ആയിരിക്കണം' : 'PIN must be 4–8 digits');
+      if (n1 !== n2) return showToast(ml ? 'പുതിയ PIN-കൾ ഒരുപോലെയല്ല' : 'New PINs do not match');
+      state.pinSalt = randSalt();
+      state.ownerPinHash = await hashPin(n1, state.pinSalt);
+      saveState();
+      ['curPin', 'newPin1', 'newPin2'].forEach(id => document.getElementById(id).value = '');
+      showToast(ml ? 'PIN മാറ്റി' : 'PIN changed');
     }
 
     function toggleNotifications() {
@@ -487,6 +621,7 @@
     function checkBackupBanner() {
       const banner = document.getElementById('backupBanner');
       const text = document.getElementById('backupBannerText');
+      if (state.role !== 'owner') { banner.classList.add('hidden'); return; }
       if (!state.lastBackupDate) {
         banner.classList.remove('hidden');
         text.textContent = t('backupNever');
@@ -525,6 +660,8 @@
           const parsed = JSON.parse(e.target.result);
           if (!parsed.rubberIncome || !parsed.attendance) throw new Error('Invalid');
           state = parsed;
+          // The owner is restoring, so stay owner; ask for a PIN if the backup has none
+          state.role = state.ownerPinHash ? 'owner' : 'setup';
           saveState();
           showToast(state.lang === 'ml' ? 'ബാക്കപ്പ് റീസ്റ്റോർ ചെയ്തു!' : 'Backup restored!');
           render();
@@ -1089,6 +1226,36 @@
       `;
     }
 
+    // PIN change + "install as app" cards (shown above the backup card in Settings)
+    function securityCardsHTML() {
+      const ml = state.lang === 'ml';
+      const installBtn = deferredInstall
+        ? `<button onclick="installApp()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold">📲 ${ml ? 'ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക' : 'Install App'}</button>`
+        : '';
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-sm">🔐 ${ml ? 'ഓണർ PIN മാറ്റുക' : 'Change Owner PIN'}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-sm">
+            <input id="curPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="${ml ? 'നിലവിലെ PIN' : 'Current PIN'}" class="px-3 py-2 border rounded-xl" />
+            <input id="newPin1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="${ml ? 'പുതിയ PIN' : 'New PIN'}" class="px-3 py-2 border rounded-xl" />
+            <input id="newPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="${ml ? 'പുതിയ PIN വീണ്ടും' : 'Repeat new PIN'}" class="px-3 py-2 border rounded-xl" />
+            <button onclick="changeOwnerPin()" class="py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-semibold">${t('save')}</button>
+          </div>
+          <p class="text-[11px] text-slate-400">${ml ? 'PIN 4–8 അക്കങ്ങൾ. PIN ഫോണിൽ എൻക്രിപ്റ്റ് (hash) ചെയ്താണ് സൂക്ഷിക്കുന്നത്.' : 'PIN is 4–8 digits and stored only as a hash on this phone.'}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-2">
+          <h3 class="font-bold text-sm">📱 ${ml ? 'ഹോം സ്ക്രീനിൽ ആപ്പ് ആയി ചേർക്കുക' : 'Add to Home Screen'}</h3>
+          ${installBtn}
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            ${ml
+              ? 'Android Chrome: മെനു (⋮) → "Install app" / "Add to Home screen". iPhone Safari: Share ബട്ടൺ → "Add to Home Screen".'
+              : 'Android Chrome: menu (⋮) → "Install app" / "Add to Home screen". iPhone Safari: Share → "Add to Home Screen".'}
+          </p>
+        </div>
+      `;
+    }
+
     function renderSettingsView() {
       const lb = state.lastBackupDate
         ? `<span class="text-emerald-700 font-semibold">${new Date(state.lastBackupDate).toLocaleString()}</span>`
@@ -1302,9 +1469,11 @@
     }
 
     function resetDemoData() {
+      const ml = state.lang === 'ml';
+      if (!confirm(ml ? 'എല്ലാ ഡാറ്റയും ഓണർ PIN-ഉം മായ്ക്കും. തുടരണോ?' : 'This erases all data and the owner PIN. Continue?')) return;
       state = getSeedState();
       saveState();
-      showToast('Sample data reset!');
+      showToast(ml ? 'റീസെറ്റ് ചെയ്തു' : 'Reset done');
       render();
     }
 
@@ -1340,12 +1509,22 @@
     function render() {
       checkBackupBanner();
       renderHeader();
+
+      // First run (or old data without a PIN): choose Owner / Tapper before anything is shown
+      const setupModal = document.getElementById('setupModal');
+      if (state.role === 'setup') {
+        setupModal.classList.remove('hidden');
+        document.getElementById('appMain').innerHTML = '';
+        return;
+      }
+      setupModal.classList.add('hidden');
+
       const main = document.getElementById('appMain');
       if (state.module === 'coconut' && state.role === 'owner') {
         if (state.tab === 'dashboard') main.innerHTML = renderCoconutDashboard();
         else if (state.tab === 'coco_income') main.innerHTML = renderCocoIncomeView();
         else if (state.tab === 'coco_expenses') main.innerHTML = renderCocoExpensesView();
-        else if (state.tab === 'settings') main.innerHTML = renderSettingsView();
+        else if (state.tab === 'settings') main.innerHTML = securityCardsHTML() + renderSettingsView();
         return;
       }
       if (state.tab === 'dashboard') {
@@ -1356,8 +1535,28 @@
       else if (state.tab === 'income') main.innerHTML = renderRubberIncomeView();
       else if (state.tab === 'expenses') main.innerHTML = renderRubberExpensesView();
       else if (state.tab === 'scan') main.innerHTML = renderBillScanView();
-      else if (state.tab === 'settings') main.innerHTML = renderSettingsView();
+      else if (state.tab === 'settings') main.innerHTML = securityCardsHTML() + renderSettingsView();
     }
+
+    // =========================================================
+    // 11. PWA: service worker + install button
+    // =========================================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstall = e;
+      if (state.tab === 'settings') render();
+    });
+    function installApp() {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); });
+    }
+    window.addEventListener('appinstalled', () => { deferredInstall = null; });
 
     window.addEventListener('load', render);
   </script>
