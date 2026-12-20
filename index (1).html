@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>കൃഷി (Krishi) — Rubber & Coconut Plantation Accounting</title>
+
+  <!-- PWA / App look -->
+  <meta name="theme-color" content="#065f46" />
+  <meta name="description" content="റബ്ബർ & തെങ്ങ് തോട്ടം അക്കൗണ്ടിംഗ്" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="കൃഷി" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Malayalam', 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Phone safe areas (notch / home bar) when installed as an app */
+    header.sticky { padding-top: env(safe-area-inset-top); }
+    #mobileNav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
+    /* Stop iOS zooming into inputs */
+    @media (max-width: 640px) { input, select { font-size: 16px !important; } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Weekly Backup Reminder Banner -->
+  <div id="backupBanner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-sm">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-medium">
+        <span>⚠️</span>
+        <span id="backupBannerText"></span>
+      </div>
+      <button onclick="downloadJsonBackup()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-sm transition">
+        <span data-i18n="backupNow">ഇപ്പോൾ ബാക്കപ്പ് എടുക്കുക</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-xl shadow-inner">🌿</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold leading-tight">കൃഷി <span class="text-emerald-200 font-medium text-sm">(Krishi)</span></h1>
+          <p id="headerSubtitle" class="text-[11px] text-emerald-100 opacity-90"></p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center flex-wrap gap-2">
+        <!-- Module Switcher (Owner Only) -->
+        <div id="moduleSwitcher" class="flex bg-emerald-900/70 rounded-xl p-1 text-xs font-semibold">
+          <button onclick="switchModule('rubber')" id="btnModRubber" class="px-2.5 py-1.5 rounded-lg transition">🌳 <span data-i18n="rubber">റബ്ബർ</span></button>
+          <button onclick="switchModule('coconut')" id="btnModCoconut" class="px-2.5 py-1.5 rounded-lg transition">🌴 <span data-i18n="coconut">തെങ്ങ്</span></button>
+        </div>
+
+        <!-- Language Switcher -->
+        <div class="flex bg-emerald-900/70 rounded-xl p-1 text-xs font-semibold">
+          <button onclick="setLang('ml')" id="btnLangMl" class="px-2 py-1 rounded-lg transition">ML</button>
+          <button onclick="setLang('en')" id="btnLangEn" class="px-2 py-1 rounded-lg transition">EN</button>
+        </div>
+
+        <!-- Role Switcher -->
+        <button onclick="openRoleModal()" id="roleBadgeBtn" class="px-2.5 py-1.5 bg-white/15 hover:bg-white/25 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+          <span id="roleIcon">👑</span>
+          <span id="roleLabel">Owner</span>
+        </button>
+
+        <!-- Notification Bell -->
+        <div class="relative">
+          <button onclick="toggleNotifications()" class="p-2 bg-white/15 hover:bg-white/25 rounded-xl relative transition" title="Notifications">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            <span id="notifBadge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">0</span>
+          </button>
+          <!-- Notification Dropdown -->
+          <div id="notifPanel" class="hidden fixed sm:absolute right-2 sm:right-0 mt-2 w-[calc(100vw-1rem)] sm:w-96 max-h-96 overflow-y-auto bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 z-50">
+            <div class="p-3 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+              <span class="font-bold text-sm" data-i18n="notifications">അറിയിപ്പുകൾ</span>
+              <button onclick="markAllNotificationsRead()" class="text-xs text-emerald-700 hover:underline font-semibold" data-i18n="markAllRead">എല്ലാം വായിച്ചതായി അടയാളപ്പെടുത്തുക</button>
+            </div>
+            <div id="notifList" class="divide-y divide-slate-100 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden md:block bg-emerald-900/40 border-t border-emerald-700/50">
+      <div id="desktopNav" class="max-w-7xl mx-auto px-6 flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main id="appMain" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-10 space-y-5"></main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobileNav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 shadow-lg z-40 flex items-center justify-around gap-1 overflow-x-auto no-scrollbar px-1 py-1.5"></nav>
+
+  <!-- Toast Message -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 right-4 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-sm z-50 transition"></div>
+
+  <!-- First-run Setup (who owns this phone?) -->
+  <div id="setupModal" class="hidden fixed inset-0 bg-emerald-900 z-[60] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-4xl">🌿</div>
+        <h3 class="font-bold text-lg mt-1">കൃഷി-ലേക്ക് സ്വാഗതം</h3>
+        <p class="text-xs text-slate-500 mt-1">ഈ ഫോൺ ആരാണ് ഉപയോഗിക്കുന്നത്? / Who uses this phone?</p>
+      </div>
+      <div id="setupChoice" class="space-y-3">
+        <button onclick="showOwnerSetup()" class="w-full p-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-left transition">
+          <div class="font-semibold text-sm">👑 ഞാൻ ഓണർ (Owner)</div>
+          <div class="text-xs text-slate-500">സ്വന്തം PIN സെറ്റ് ചെയ്യുക</div>
+        </button>
+        <button onclick="setRole('tapper')" class="w-full p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-left transition">
+          <div class="font-semibold text-sm">🧑‍🌾 ഞാൻ ടാപ്പർ (Tapper)</div>
+          <div class="text-xs text-slate-500">ഹാജർ & കൂലി മാത്രം — PIN ആവശ്യമില്ല</div>
+        </button>
+      </div>
+      <div id="setupOwner" class="hidden space-y-3">
+        <div class="text-sm font-semibold">👑 ഓണർ PIN സെറ്റ് ചെയ്യുക (4–8 അക്കം)</div>
+        <input id="setupPin1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="പുതിയ PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="PIN വീണ്ടും നൽകുക" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <div class="flex gap-2">
+          <button onclick="hideOwnerSetup()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-semibold">←</button>
+          <button onclick="saveOwnerSetup()" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold">സേവ് ചെയ്യുക</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Role Switch Modal -->
+  <div id="roleModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg" data-i18n="switchRole">റോൾ മാറ്റുക</h3>
+        <button onclick="closeRoleModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <div class="space-y-3">
+        <button onclick="setRole('tapper')" class="w-full p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 flex items-center justify-between text-left transition">
+          <div>
+            <div class="font-semibold text-sm">🧑‍🌾 <span data-i18n="tapperRole">ടാപ്പർ (Tapper)</span></div>
+            <div class="text-xs text-slate-500" data-i18n="tapperDesc">ഹാജർ, ഷീറ്റ് എണ്ണം, സ്വന്തം കൂലി ടാലി മാത്രം</div>
+          </div>
+          <span class="text-emerald-600 text-xs font-bold">→</span>
+        </button>
+        <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2">
+          <div class="font-semibold text-sm">👑 <span data-i18n="ownerRole">ഓണർ (PIN)</span></div>
+          <div class="flex gap-2">
+            <input id="ownerPinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" />
+            <button onclick="verifyOwnerPin()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold" data-i18n="login">ലോഗിൻ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. TRANSLATIONS (ML / EN)
+    // =========================================================
+    const I18N = {
+      ml: {
+        subtitle: 'റബ്ബർ & തെങ്ങ് തോട്ടം അക്കൗണ്ടിംഗ്',
+        rubber: 'റബ്ബർ', coconut: 'തെങ്ങ്',
+        dashboard: 'ഡാഷ്‌ബോർഡ്', attendance: 'ഹാജർ', wages: 'കൂലി & ടാലി',
+        income: 'വരുമാനം', expenses: 'ചെലവുകൾ', scan: 'ബിൽ സ്കാൻ', settings: 'സെറ്റിംഗ്സ്',
+        cocoIncome: 'തേങ്ങ വരുമാനം', cocoExpenses: 'ചെലവുകൾ',
+        backupNow: 'ഇപ്പോൾ ബാക്കപ്പ് എടുക്കുക',
+        notifications: 'അറിയിപ്പുകൾ', markAllRead: 'എല്ലാം വായിച്ചതായി അടയാളപ്പെടുത്തുക',
+        switchRole: 'റോൾ മാറ്റുക', tapperRole: 'ടാപ്പർ (Tapper)', ownerRole: 'ഓണർ (PIN)',
+        tapperDesc: 'ഹാജർ, ഷീറ്റ് എണ്ണം, സ്വന്തം കൂലി ടാലി മാത്രം',
+        authPlaceholder: 'Google Auth-ready ഡെമോ ആക്സസ്. ക്ലൗഡ് സിങ്കിൽ Firebase/Supabase Gmail ലോഗിൻ ചേർക്കാം.',
+        login: 'ലോഗിൻ',
+        noNotifs: 'പുതിയ അറിയിപ്പുകളില്ല.',
+        backupNever: 'നിങ്ങൾ ഇതുവരെ ബാക്കപ്പ് എടുത്തിട്ടില്ല. സുരക്ഷയ്ക്കായി ഇപ്പോൾ ബാക്കപ്പ് എടുക്കുക.',
+        backupOld: 'അവസാന ബാക്കപ്പ് എടുത്തിട്ട് {d} ദിവസമായി. ഇപ്പോൾ ബാക്കപ്പ് എടുക്കുക.',
+        rubberProfit: 'റബ്ബർ വിൽപ്പന ലാഭം',
+        subsidyProfit: 'സബ്സിഡി ഉൾപ്പെടെ ആകെ ലാഭം',
+        lastSoldRate: 'അവസാന വിൽപ്പന നിരക്ക്',
+        combinedProfit: 'ആകെ കൃഷി ലാഭം (റബ്ബർ + തെങ്ങ്)',
+        kottayamMarket: 'കോട്ടയം മാർക്കറ്റ് നിരക്ക് (Rubber Board)',
+        saveRates: 'വില അപ്ഡേറ്റ് ചെയ്യുക',
+        quickLinks: 'റബ്ബർ ബോർഡ് & സബ്സിഡി ലിങ്കുകൾ',
+        yieldTip: 'താപനില & യീൽഡ് നിർദ്ദേശം',
+        reminders: 'പ്രധാന ഓർമ്മപ്പെടുത്തലുകൾ',
+        markPresent: 'ഹാജർ രേഖപ്പെടുത്തുക',
+        date: 'തീയതി', plots: 'പ്ലോട്ടുകൾ', sheetCount: 'ഷീറ്റ് എണ്ണം', save: 'സേവ് ചെയ്യുക',
+        recentAttendance: 'സമീപകാല ഹാജർ രേഖകൾ',
+        wageTally: 'ആഴ്ചതോറുമുള്ള കൂലി ടാലി',
+        grossWage: 'മൊത്തം കൂലി', advance: 'മുൻകൂർ (Advance)', bonus: 'ബോണസ് / അധികം (+)',
+        deduction: 'കിഴിവ് (-)', netPayable: 'കൊടുക്കേണ്ട തുക',
+        markPaid: 'നൽകി', paid: 'നൽകിയിരിക്കുന്നു', unpaid: 'ബാക്കി',
+        shareWhatsapp: 'WhatsApp സ്ലിപ്പ്',
+        addAdjustment: 'അഡ്വാൻസ് / ബോണസ് / കിഴിവ് ചേർക്കുക',
+        type: 'ഇനം', amount: 'തുക (₹)', note: 'കുറിപ്പ്',
+        addIncome: 'വരുമാനം ചേർക്കുക', addExpense: 'ചെലവ് ചേർക്കുക',
+        category: 'വിഭാഗം', weight: 'തൂക്കം (Kg)', rate: 'കിലോ വില (₹)', qty: 'എണ്ണം',
+        total: 'ആകെ (₹)', plot: 'പ്ലോട്ട്', allPlots: 'എല്ലാ പ്ലോട്ടുകളും',
+        lastBackup: 'അവസാന ബാക്കപ്പ്', notBackedUp: 'ബാക്കപ്പ് എടുത്തിട്ടില്ല',
+        downloadJson: 'JSON ബാക്കപ്പ് ഡൗൺലോഡ്', restoreJson: 'JSON റീസ്റ്റോർ', exportCsv: 'CSV എക്സ്പോർട്ട് (Excel)',
+        wageHistory: 'പ്ലോട്ട് തിരിച്ചുള്ള കൂലി ചരിത്രം',
+        effectiveDate: 'പ്രാബല്യ തീയതി', dailyWage: 'ദിവസക്കൂലി (₹)', updateWage: 'കൂലി അപ്ഡേറ്റ് ചെയ്യുക',
+        ocrTitle: 'ബിൽ സ്കാൻ (Data-Only, 7-Day Auto-Delete)',
+        ocrNote: 'ഇമേജ് സ്ഥിരമായി സൂക്ഷിക്കില്ല. ഡാറ്റ മാത്രം എക്സ്ട്രാക്റ്റ് ചെയ്ത് കൺഫേം ചെയ്ത് ലെഡ്ജറിൽ ചേർക്കുക.',
+        selectBill: 'ബിൽ ഫോട്ടോ തിരഞ്ഞെടുക്കുക', extractData: 'ഡാറ്റ വായിച്ചെടുക്കുക',
+        saveToLedger: 'ലെഡ്ജറിലേക്ക് സേവ് ചെയ്യുക',
+        tempScans: 'താൽക്കാലിക സ്കാനുകൾ (7 ദിവസത്തിനുള്ളിൽ മായ്ക്കും)',
+        nextHarvest: 'അടുത്ത തേങ്ങ വെട്ട് ഓർമ്മപ്പെടുത്തൽ',
+        cocoProfit: 'തെങ്ങ് അറ്റ ലാഭം', cocoIncomeTotal: 'തേങ്ങ വരുമാനം', cocoExpenseTotal: 'തെങ്ങ് ചെലവുകൾ',
+        daysLeft: 'ദിവസം ബാക്കി', overdue: 'സമയം കഴിഞ്ഞു',
+        clearDemo: 'എല്ലാ ഡാറ്റയും റീസെറ്റ് ചെയ്യുക',
+        savedMsg: 'വിജയകരമായി സേവ് ചെയ്തു!',
+        deletedMsg: 'നീക്കം ചെയ്തു.'
+      },
+      en: {
+        subtitle: 'Rubber & Coconut Plantation Accounting',
+        rubber: 'Rubber', coconut: 'Coconut',
+        dashboard: 'Dashboard', attendance: 'Attendance', wages: 'Wages & Tally',
+        income: 'Income', expenses: 'Expenses', scan: 'Bill Scan', settings: 'Settings',
+        cocoIncome: 'Coconut Income', cocoExpenses: 'Expenses',
+        backupNow: 'Backup Now',
+        notifications: 'Notifications', markAllRead: 'Mark all read',
+        switchRole: 'Switch Role', tapperRole: 'Tapper', ownerRole: 'Owner (PIN)',
+        tapperDesc: 'Attendance, sheet count & own wage tally only',
+        authPlaceholder: 'Google Auth-ready demo access. Connect Firebase/Supabase Gmail login for live cloud sync.',
+        login: 'Login',
+        noNotifs: 'No notifications yet.',
+        backupNever: 'You have not taken a backup yet. Please back up your data now.',
+        backupOld: 'Last backup was {d} days ago. Take a weekly backup now.',
+        rubberProfit: 'Rubber Sales Profit',
+        subsidyProfit: 'Subsidy-Inclusive Net Profit',
+        lastSoldRate: 'Last Sold Rate',
+        combinedProfit: 'Combined P&L (Rubber + Coconut)',
+        kottayamMarket: 'Kottayam Market Rate (Rubber Board)',
+        saveRates: 'Update Rates',
+        quickLinks: 'Rubber Board & Subsidy Links',
+        yieldTip: 'Temperature & Yield Tip',
+        reminders: 'Key Reminders',
+        markPresent: 'Mark Attendance',
+        date: 'Date', plots: 'Plots', sheetCount: 'Sheet Count', save: 'Save',
+        recentAttendance: 'Recent Attendance Logs',
+        wageTally: 'Weekly Wage Tally',
+        grossWage: 'Gross Wage', advance: 'Advance', bonus: 'Bonus / Add (+)',
+        deduction: 'Deduction (-)', netPayable: 'Net Payable',
+        markPaid: 'Mark Paid', paid: 'Paid', unpaid: 'Pending',
+        shareWhatsapp: 'WhatsApp Slip',
+        addAdjustment: 'Add Advance / Bonus / Deduction',
+        type: 'Type', amount: 'Amount (₹)', note: 'Note',
+        addIncome: 'Add Income', addExpense: 'Add Expense',
+        category: 'Category', weight: 'Weight (Kg)', rate: 'Rate (₹/kg)', qty: 'Qty',
+        total: 'Total (₹)', plot: 'Plot', allPlots: 'All Plots',
+        lastBackup: 'Last Backup', notBackedUp: 'Not backed up yet',
+        downloadJson: 'Download JSON Backup', restoreJson: 'Restore JSON', exportCsv: 'Export CSV (Excel)',
+        wageHistory: 'Plot Effective-Date Wage History',
+        effectiveDate: 'Effective Date', dailyWage: 'Daily Wage (₹)', updateWage: 'Update Wage',
+        ocrTitle: 'Bill Scan (Data-Only, 7-Day Auto-Delete)',
+        ocrNote: 'Images are never permanently stored. Only extracted text/numbers are saved to the ledger.',
+        selectBill: 'Select Bill Photo', extractData: 'Extract Data',
+        saveToLedger: 'Save to Ledger',
+        tempScans: 'Temporary Scans (Auto-purged in 7 days)',
+        nextHarvest: 'Next Harvest Reminder',
+        cocoProfit: 'Coconut Net Profit', cocoIncomeTotal: 'Coconut Income', cocoExpenseTotal: 'Coconut Expenses',
+        daysLeft: 'days left', overdue: 'overdue',
+        clearDemo: 'Reset All Data',
+        savedMsg: 'Saved successfully!',
+        deletedMsg: 'Removed.'
+      }
+    };
+
+    const PLOTS = [
+      { id: 'ambalakkunnu_male', ml: 'അമ്പലക്കുന്ന് മേലെ', en: 'Ambalakkunnu Male' },
+      { id: 'ambalakkunnu_thazhe', ml: 'അമ്പലക്കുന്ന് താഴെ', en: 'Ambalakkunnu Thazhe' },
+      { id: 'bombay_1_2', ml: 'ബോംബെ 1 & 2', en: 'Bombay 1 & 2' },
+      { id: 'puzhakkal', ml: 'പുഴയ്ക്കൽ', en: 'Puzhakkal' }
+    ];
+
+    const RUBBER_INCOME_CATS = [
+      { id: 'sheet', ml: 'റബ്ബർ ഷീറ്റ് വിൽപ്പന', en: 'Rubber Sheet Sales' },
+      { id: 'ottupal', ml: 'ഒട്ടുപാൽ (Scrap Rubber)', en: 'Ottupal / Scrap Rubber' },
+      { id: 'rpis', ml: 'താങ്ങുവില (RPIS Subsidy)', en: 'RPIS Support Price' },
+      { id: 'rb_grant', ml: 'റബ്ബർ ബോർഡ് ധനസഹായം', en: 'Rubber Board Grant' },
+      { id: 'misc_income', ml: 'മറ്റ് വരുമാനങ്ങൾ', en: 'Miscellaneous Income' }
+    ];
+
+    const RUBBER_EXPENSE_CATS = [
+      { id: 'weeding', ml: 'കാട് വെട്ടൽ / കളനിയന്ത്രണം', en: 'Weeding / Brush Cutting' },
+      { id: 'fencing', ml: 'ഫെൻസിംഗ് / വേലി അറ്റകുറ്റപ്പണി', en: 'Fencing Repair' },
+      { id: 'tree_felling', ml: 'മരം മുറിക്കൽ / വീണ മരം മാറ്റൽ', en: 'Tree Felling / Removal' },
+      { id: 'fertilizer', ml: 'വളപ്രയോഗം & കീടനാശിനി', en: 'Fertilizer & Chemicals' },
+      { id: 'rain_guard', ml: 'മഴക്കാല സംരക്ഷണം', en: 'Rain Guarding' },
+      { id: 'misc_exp', ml: 'മറ്റ് ചെലവുകൾ', en: 'Miscellaneous' }
+    ];
+
+    const COCO_INCOME_CATS = [
+      { id: 'coco_harvest', ml: 'തേങ്ങ വിളവെടുപ്പ്', en: 'Coconut Harvest' },
+      { id: 'copra', ml: 'കൊപ്ര / തൊണ്ട് / ഓല', en: 'Copra / Husk / Leaves' }
+    ];
+
+    const COCO_EXPENSE_CATS = [
+      { id: 'harvest_labor', ml: 'തേങ്ങ വെട്ട് കൂലി', en: 'Harvesting Labor' },
+      { id: 'electricity', ml: 'കറന്റ് ബിൽ & മോട്ടോർ', en: 'Electricity & Motor' },
+      { id: 'sprinkler', ml: 'ജലസേചനം / സ്പ്രിങ്ക്ലർ', en: 'Irrigation & Sprinkler' },
+      { id: 'coco_fertilizer', ml: 'വളപ്രയോഗം & പരിപാലനം', en: 'Fertilizer & Maintenance' },
+      { id: 'coco_misc', ml: 'മറ്റ് ചെലവുകൾ', en: 'Other Expenses' }
+    ];
+
+    // =========================================================
+    // 2. STATE & DEFAULT SEED DATA (December 2026)
+    // =========================================================
+    const STORAGE_KEY = 'krishi_app_state_v1';
+
+    function getSeedState() {
+      const now = new Date('2026-12-20T09:30:00');
+      const exp7 = new Date(now.getTime() + 5 * 86400000).toISOString();
+      return {
+        lang: 'ml',
+        role: 'setup',            // 'setup' = first run, asks Owner / Tapper
+        ownerPinHash: null,       // PIN is never stored as plain text
+        pinSalt: null,
+        pinFails: 0,
+        pinLockUntil: 0,
+        module: 'rubber',
+        tab: 'dashboard',
+        lastBackupDate: null,
+        marketRates: { rss4: 192, rss5: 186, ottupal: 118, updatedAt: '2026-12-20' },
+        wageHistory: [
+          { plotId: 'ambalakkunnu_male', effectiveDate: '2026-01-01', rate: 450 },
+          { plotId: 'ambalakkunnu_thazhe', effectiveDate: '2026-01-01', rate: 420 },
+          { plotId: 'bombay_1_2', effectiveDate: '2026-01-01', rate: 500 },
+          { plotId: 'puzhakkal', effectiveDate: '2026-01-01', rate: 400 },
+          { plotId: 'ambalakkunnu_male', effectiveDate: '2026-12-15', rate: 480 }
+        ],
+        attendance: [
+          { id: 'att1', date: '2026-12-16', plotId: 'ambalakkunnu_male', sheets: 22, by: 'Tapper' },
+          { id: 'att2', date: '2026-12-16', plotId: 'bombay_1_2', sheets: 26, by: 'Tapper' },
+          { id: 'att3', date: '2026-12-17', plotId: 'ambalakkunnu_thazhe', sheets: 19, by: 'Tapper' },
+          { id: 'att4', date: '2026-12-18', plotId: 'puzhakkal', sheets: 18, by: 'Tapper' },
+          { id: 'att5', date: '2026-12-19', plotId: 'ambalakkunnu_male', sheets: 24, by: 'Tapper' }
+        ],
+        adjustments: [
+          { id: 'adj1', date: '2026-12-17', type: 'advance', amount: 500, note: 'ആഴ്ച മുൻകൂർ' },
+          { id: 'adj2', date: '2026-12-19', type: 'bonus', amount: 150, note: 'യാത്രാപ്പടി' }
+        ],
+        paidWeeks: {},
+        rubberIncome: [
+          { id: 'ri1', date: '2026-12-10', cat: 'sheet', qty: 95, weight: 88, rate: 185, total: 16280, note: 'RSS-4 lot' },
+          { id: 'ri2', date: '2026-12-18', cat: 'sheet', qty: 110, weight: 102, rate: 189, total: 19278, note: 'RSS-4 clean' },
+          { id: 'ri3', date: '2026-12-18', cat: 'ottupal', qty: 0, weight: 24, rate: 115, total: 2760, note: 'ഒട്ടുപാൽ വിൽപ്പന' },
+          { id: 'ri4', date: '2026-12-12', cat: 'rpis', qty: 0, weight: 0, rate: 0, total: 4200, note: 'RPIS Oct-Nov' }
+        ],
+        rubberExpenses: [
+          { id: 're1', date: '2026-12-05', cat: 'weeding', plotId: 'bombay_1_2', amount: 2400, note: 'കാട് വെട്ടൽ' },
+          { id: 're2', date: '2026-12-09', cat: 'fencing', plotId: 'puzhakkal', amount: 1350, note: 'വേലി കമ്പി അറ്റകുറ്റപ്പണി' },
+          { id: 're3', date: '2026-10-15', cat: 'fertilizer', plotId: 'all', amount: 3800, note: 'NPK വളപ്രയോഗം' }
+        ],
+        cocoIncome: [
+          { id: 'ci1', date: '2026-11-12', cat: 'coco_harvest', qty: 420, weight: 0, rate: 19, total: 7980, note: 'തേങ്ങ വിൽപ്പന' },
+          { id: 'ci2', date: '2026-12-02', cat: 'copra', qty: 0, weight: 45, rate: 98, total: 4410, note: 'കൊപ്ര വിൽപ്പന' }
+        ],
+        cocoExpenses: [
+          { id: 'ce1', date: '2026-11-12', cat: 'harvest_labor', amount: 1200, note: '24 തെങ്ങ് വെട്ടി' },
+          { id: 'ce2', date: '2026-12-05', cat: 'electricity', amount: 680, note: 'മോട്ടോർ കറന്റ് ബിൽ' },
+          { id: 'ce3', date: '2026-12-08', cat: 'sprinkler', amount: 950, note: 'സ്പ്രിങ്ക്ലർ നോസിൽ' }
+        ],
+        tempScans: [
+          { id: 'ts1', fileName: 'bill_18dec.jpg', date: '2026-12-18', cat: 'ottupal', amount: 2760, expiresAt: exp7 }
+        ],
+        notifications: [
+          { id: 'n1', time: '2026-12-19 07:30', textMl: 'ടാപ്പർ അമ്പലക്കുന്ന് മേലെയിൽ പ്രസന്റ് ഇട്ടു (24 ഷീറ്റ്).', textEn: 'Tapper marked present at Ambalakkunnu Male (24 sheets).', read: false },
+          { id: 'n2', time: '2026-12-18 18:10', textMl: 'ഒട്ടുപാൽ വിൽപ്പന ₹2,760 ചേർത്തു.', textEn: 'Added Ottupal sale ₹2,760.', read: false },
+          { id: 'n3', time: '2026-12-17 14:20', textMl: 'ഓണർ ₹500 അഡ്വാൻസ് രേഖപ്പെടുത്തി.', textEn: 'Owner recorded ₹500 advance.', read: true }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let profitChartInstance = null;
+    let deferredInstall = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getSeedState();
+        const parsed = JSON.parse(raw);
+        // Auto-purge expired 7-day temporary scans
+        if (Array.isArray(parsed.tempScans)) {
+          const now = Date.now();
+          parsed.tempScans = parsed.tempScans.filter(s => new Date(s.expiresAt).getTime() > now);
+        }
+        // Older versions had no PIN: ask the owner to set one
+        if (!parsed.ownerPinHash && parsed.role !== 'tapper') parsed.role = 'setup';
+        return parsed;
+      } catch (e) {
+        return getSeedState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Storage full! Please take a JSON backup.');
+      }
+    }
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || key;
+    }
+
+    function catLabel(list, id) {
+      const item = list.find(x => x.id === id);
+      return item ? item[state.lang] : id;
+    }
+
+    function plotLabel(id) {
+      if (id === 'all') return t('allPlots');
+      const p = PLOTS.find(x => x.id === id);
+      return p ? p[state.lang] : id;
+    }
+
+    function fmtINR(n) {
+      return '₹' + Number(n || 0).toLocaleString('en-IN');
+    }
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function addNotification(textMl, textEn) {
+      const now = new Date();
+      const time = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 5);
+      state.notifications.unshift({
+        id: 'n_' + Date.now(),
+        time, textMl, textEn, read: false
+      });
+      if (state.notifications.length > 30) state.notifications.pop();
+    }
+
+    // Effective-Date Wage Lookup
+    function getWageForPlotOnDate(plotId, dateStr) {
+      const history = state.wageHistory
+        .filter(w => w.plotId === plotId && w.effectiveDate <= dateStr)
+        .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate));
+      return history.length ? Number(history[0].rate) : 400;
+    }
+
+    function getLastSoldRate(cat) {
+      const items = state.rubberIncome
+        .filter(i => i.cat === cat && Number(i.rate) > 0)
+        .sort((a, b) => b.date.localeCompare(a.date));
+      return items.length ? items[0] : { rate: cat === 'ottupal' ? 115 : 185, date: '—' };
+    }
+
+    // =========================================================
+    // 3. SWITCHERS, ROLE & OWNER PIN
+    // =========================================================
+    function setLang(lang) {
+      state.lang = lang;
+      saveState();
+      render();
+    }
+
+    function switchModule(mod) {
+      if (state.role !== 'owner' && mod === 'coconut') return;
+      state.module = mod;
+      state.tab = 'dashboard';
+      saveState();
+      render();
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      saveState();
+      render();
+    }
+
+    function openRoleModal() {
+      document.getElementById('roleModal').classList.remove('hidden');
+      document.getElementById('ownerPinInput').value = '';
+    }
+    function closeRoleModal() {
+      document.getElementById('roleModal').classList.add('hidden');
+    }
+    function setRole(role) {
+      state.role = role;
+      if (role === 'tapper') {
+        state.module = 'rubber';
+        if (!['dashboard', 'attendance', 'wages'].includes(state.tab)) state.tab = 'attendance';
+      }
+      saveState();
+      closeRoleModal();
+      render();
+    }
+
+    // --- PIN helpers (PIN is stored only as a salted SHA-256 hash) ---
+    function validPin(p) { return /^[0-9]{4,8}$/.test(p); }
+
+    function randSalt() {
+      try {
+        return Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) {
+        return String(Math.random()).slice(2, 18);
+      }
+    }
+
+    async function hashPin(pin, salt) {
+      const text = salt + ':' + pin;
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 5381;
+      for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+      return 'f' + h;
+    }
+
+    function showOwnerSetup() {
+      document.getElementById('setupChoice').classList.add('hidden');
+      document.getElementById('setupOwner').classList.remove('hidden');
+    }
+    function hideOwnerSetup() {
+      document.getElementById('setupOwner').classList.add('hidden');
+      document.getElementById('setupChoice').classList.remove('hidden');
+    }
+
+    async function saveOwnerSetup() {
+      const ml = state.lang === 'ml';
+      const p1 = document.getElementById('setupPin1').value.trim();
+      const p2 = document.getElementById('setupPin2').value.trim();
+      if (!validPin(p1)) return showToast(ml ? 'PIN 4 മുതൽ 8 വരെ അക്കങ്ങൾ ആയിരിക്കണം' : 'PIN must be 4–8 digits');
+      if (p1 !== p2) return showToast(ml ? 'രണ്ട് PIN-ഉം ഒരുപോലെയല്ല' : 'PINs do not match');
+      state.pinSalt = randSalt();
+      state.ownerPinHash = await hashPin(p1, state.pinSalt);
+      state.pinFails = 0;
+      state.pinLockUntil = 0;
+      document.getElementById('setupPin1').value = '';
+      document.getElementById('setupPin2').value = '';
+      setRole('owner');
+      showToast(ml ? 'ഓണർ PIN സെറ്റ് ചെയ്തു' : 'Owner PIN set');
+    }
+
+    async function verifyOwnerPin() {
+      const ml = state.lang === 'ml';
+      if (!state.ownerPinHash) {
+        return showToast(ml ? 'ഈ ഫോണിൽ ഓണർ PIN സെറ്റ് ചെയ്തിട്ടില്ല' : 'No owner PIN is set on this phone');
+      }
+      const now = Date.now();
+      if (state.pinLockUntil && now < state.pinLockUntil) {
+        const secs = Math.ceil((state.pinLockUntil - now) / 1000);
+        return showToast(ml ? `ഒരുപാട് തെറ്റായ ശ്രമങ്ങൾ. ${secs} സെക്കൻഡ് കഴിഞ്ഞ് ശ്രമിക്കുക` : `Too many attempts. Try again in ${secs}s`);
+      }
+      const pin = document.getElementById('ownerPinInput').value.trim();
+      const h = await hashPin(pin, state.pinSalt);
+      if (h === state.ownerPinHash) {
+        state.pinFails = 0;
+        state.pinLockUntil = 0;
+        setRole('owner');
+        showToast(ml ? 'ഓണർ മോഡിലേക്ക് മാറി' : 'Switched to Owner mode');
+      } else {
+        state.pinFails = (state.pinFails || 0) + 1;
+        if (state.pinFails >= 5) { state.pinLockUntil = now + 60000; state.pinFails = 0; }
+        saveState();
+        showToast(ml ? 'തെറ്റായ PIN' : 'Wrong PIN');
+      }
+    }
+
+    async function changeOwnerPin() {
+      const ml = state.lang === 'ml';
+      const cur = document.getElementById('curPin').value.trim();
+      const n1 = document.getElementById('newPin1').value.trim();
+      const n2 = document.getElementById('newPin2').value.trim();
+      const h = await hashPin(cur, state.pinSalt);
+      if (h !== state.ownerPinHash) return showToast(ml ? 'നിലവിലെ PIN തെറ്റാണ്' : 'Current PIN is wrong');
+      if (!validPin(n1)) return showToast(ml ? 'PIN 4 മുതൽ 8 വരെ അക്കങ്ങൾ ആയിരിക്കണം' : 'PIN must be 4–8 digits');
+      if (n1 !== n2) return showToast(ml ? 'പുതിയ PIN-കൾ ഒരുപോലെയല്ല' : 'New PINs do not match');
+      state.pinSalt = randSalt();
+      state.ownerPinHash = await hashPin(n1, state.pinSalt);
+      saveState();
+      ['curPin', 'newPin1', 'newPin2'].forEach(id => document.getElementById(id).value = '');
+      showToast(ml ? 'PIN മാറ്റി' : 'PIN changed');
+    }
+
+    function toggleNotifications() {
+      document.getElementById('notifPanel').classList.toggle('hidden');
+    }
+    function markAllNotificationsRead() {
+      state.notifications.forEach(n => n.read = true);
+      saveState();
+      renderHeader();
+    }
+
+    // =========================================================
+    // 4. BACKUP / RESTORE / CSV EXPORT
+    // =========================================================
+    function checkBackupBanner() {
+      const banner = document.getElementById('backupBanner');
+      const text = document.getElementById('backupBannerText');
+      if (state.role !== 'owner') { banner.classList.add('hidden'); return; }
+      if (!state.lastBackupDate) {
+        banner.classList.remove('hidden');
+        text.textContent = t('backupNever');
+        return;
+      }
+      const days = Math.floor((Date.now() - new Date(state.lastBackupDate).getTime()) / 86400000);
+      if (days >= 7) {
+        banner.classList.remove('hidden');
+        text.textContent = t('backupOld').replace('{d}', days);
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function downloadJsonBackup() {
+      const d = todayISO();
+      state.lastBackupDate = new Date().toISOString();
+      saveState();
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `krishi_backup_${d}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`krishi_backup_${d}.json downloaded`);
+      render();
+    }
+
+    function restoreJsonBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.rubberIncome || !parsed.attendance) throw new Error('Invalid');
+          state = parsed;
+          // The owner is restoring, so stay owner; ask for a PIN if the backup has none
+          state.role = state.ownerPinHash ? 'owner' : 'setup';
+          saveState();
+          showToast(state.lang === 'ml' ? 'ബാക്കപ്പ് റീസ്റ്റോർ ചെയ്തു!' : 'Backup restored!');
+          render();
+        } catch (err) {
+          showToast(state.lang === 'ml' ? 'തെറ്റായ JSON ഫയൽ' : 'Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCSV() {
+      const rows = [['Module', 'Type', 'Date', 'Category/Plot', 'Qty/Weight', 'Amount(INR)', 'Note']];
+      state.rubberIncome.forEach(r => rows.push(['Rubber', 'Income', r.date, r.cat, `${r.weight || r.qty}`, r.total, `"${r.note || ''}"`]));
+      state.rubberExpenses.forEach(r => rows.push(['Rubber', 'Expense', r.date, `${r.cat} (${r.plotId})`, '', r.amount, `"${r.note || ''}"`]));
+      state.cocoIncome.forEach(r => rows.push(['Coconut', 'Income', r.date, r.cat, `${r.qty || r.weight}`, r.total, `"${r.note || ''}"`]));
+      state.cocoExpenses.forEach(r => rows.push(['Coconut', 'Expense', r.date, r.cat, '', r.amount, `"${r.note || ''}"`]));
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `krishi_ledger_${todayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported!');
+    }
+
+    // =========================================================
+    // 5. NAVIGATION CONFIG
+    // =========================================================
+    function getNavItems() {
+      if (state.role === 'tapper') {
+        return [
+          { id: 'attendance', icon: '📅', label: t('attendance') },
+          { id: 'wages', icon: '💰', label: t('wages') }
+        ];
+      }
+      if (state.module === 'coconut') {
+        return [
+          { id: 'dashboard', icon: '📊', label: t('dashboard') },
+          { id: 'coco_income', icon: '🥥', label: t('cocoIncome') },
+          { id: 'coco_expenses', icon: '🧾', label: t('cocoExpenses') },
+          { id: 'settings', icon: '⚙️', label: t('settings') }
+        ];
+      }
+      return [
+        { id: 'dashboard', icon: '📊', label: t('dashboard') },
+        { id: 'attendance', icon: '📅', label: t('attendance') },
+        { id: 'wages', icon: '💰', label: t('wages') },
+        { id: 'income', icon: '📈', label: t('income') },
+        { id: 'expenses', icon: '🧾', label: t('expenses') },
+        { id: 'scan', icon: '📷', label: t('scan') },
+        { id: 'settings', icon: '⚙️', label: t('settings') }
+      ];
+    }
+
+    // =========================================================
+    // 6. RENDER HEADER & NAV
+    // =========================================================
+    function renderHeader() {
+      document.getElementById('headerSubtitle').textContent = t('subtitle');
+      document.getElementById('btnLangMl').className = `px-2 py-1 rounded-lg transition ${state.lang === 'ml' ? 'bg-white text-emerald-900' : 'text-emerald-100'}`;
+      document.getElementById('btnLangEn').className = `px-2 py-1 rounded-lg transition ${state.lang === 'en' ? 'bg-white text-emerald-900' : 'text-emerald-100'}`;
+
+      const modSw = document.getElementById('moduleSwitcher');
+      if (state.role === 'owner') {
+        modSw.classList.remove('hidden');
+        document.getElementById('btnModRubber').className = `px-2.5 py-1.5 rounded-lg transition ${state.module === 'rubber' ? 'bg-white text-emerald-900' : 'text-emerald-100'}`;
+        document.getElementById('btnModCoconut').className = `px-2.5 py-1.5 rounded-lg transition ${state.module === 'coconut' ? 'bg-white text-emerald-900' : 'text-emerald-100'}`;
+      } else {
+        modSw.classList.add('hidden');
+      }
+
+      document.getElementById('roleIcon').textContent = state.role === 'owner' ? '👑' : '🧑‍🌾';
+      document.getElementById('roleLabel').textContent = state.role === 'owner' ? 'Owner' : 'Tapper';
+
+      // Notifications
+      const unread = state.notifications.filter(n => !n.read).length;
+      const badge = document.getElementById('notifBadge');
+      if (unread > 0) {
+        badge.classList.remove('hidden');
+        badge.textContent = unread;
+      } else {
+        badge.classList.add('hidden');
+      }
+      const list = document.getElementById('notifList');
+      list.innerHTML = state.notifications.length === 0
+        ? `<div class="p-4 text-center text-slate-400">${t('noNotifs')}</div>`
+        : state.notifications.map(n => `
+          <div class="p-3 ${n.read ? 'bg-white' : 'bg-emerald-50/70'}">
+            <div class="text-slate-800 font-medium">${state.lang === 'ml' ? n.textMl : n.textEn}</div>
+            <div class="text-[10px] text-slate-400 mt-1">${n.time}</div>
+          </div>
+        `).join('');
+
+      // Translate static tags
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+
+      // Navs
+      const items = getNavItems();
+      if (!items.some(i => i.id === state.tab)) state.tab = items[0].id;
+
+      document.getElementById('desktopNav').innerHTML = items.map(i => `
+        <button onclick="switchTab('${i.id}')" class="px-3.5 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition ${state.tab === i.id ? 'border-white text-white bg-white/10' : 'border-transparent text-emerald-100 hover:text-white'}">
+          ${i.icon} ${i.label}
+        </button>
+      `).join('');
+
+      document.getElementById('mobileNav').innerHTML = items.map(i => `
+        <button onclick="switchTab('${i.id}')" class="shrink-0 min-w-[62px] flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-semibold ${state.tab === i.id ? 'text-emerald-700 bg-emerald-50' : 'text-slate-500'}">
+          <span class="text-base">${i.icon}</span>
+          <span class="truncate max-w-[60px]">${i.label}</span>
+        </button>
+      `).join('');
+    }
+
+    // =========================================================
+    // 7. COMPUTATIONS
+    // =========================================================
+    function calcRubberStats() {
+      const sheetAndOttupal = state.rubberIncome.filter(i => ['sheet', 'ottupal', 'misc_income'].includes(i.cat)).reduce((s, x) => s + Number(x.total || 0), 0);
+      const subsidies = state.rubberIncome.filter(i => ['rpis', 'rb_grant'].includes(i.cat)).reduce((s, x) => s + Number(x.total || 0), 0);
+      const expenses = state.rubberExpenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const wages = state.attendance.reduce((s, a) => s + getWageForPlotOnDate(a.plotId, a.date), 0);
+      return {
+        salesProfit: sheetAndOttupal - expenses - wages,
+        totalProfit: (sheetAndOttupal + subsidies) - expenses - wages,
+        sheetAndOttupal, subsidies, expenses, wages
+      };
+    }
+
+    function calcCocoStats() {
+      const income = state.cocoIncome.reduce((s, x) => s + Number(x.total || 0), 0);
+      const expenses = state.cocoExpenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const labor = state.cocoExpenses.filter(e => e.cat === 'harvest_labor').sort((a, b) => b.date.localeCompare(a.date));
+      const lastHarvest = labor.length ? labor[0].date : null;
+      return { income, expenses, profit: income - expenses, lastHarvest };
+    }
+
+    // =========================================================
+    // 8. VIEWS
+    // =========================================================
+    function renderRubberDashboard() {
+      const rs = calcRubberStats();
+      const cs = calcCocoStats();
+      const lastSheet = getLastSoldRate('sheet');
+      const lastOttupal = getLastSoldRate('ottupal');
+      const diffRss = state.marketRates.rss4 - lastSheet.rate;
+
+      const fertList = state.rubberExpenses.filter(e => e.cat === 'fertilizer').sort((a, b) => b.date.localeCompare(a.date));
+      const lastFert = fertList.length ? fertList[0].date : '—';
+
+      return `
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs text-slate-500 font-medium">${t('rubberProfit')}</div>
+            <div class="text-2xl font-bold mt-1 ${rs.salesProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtINR(rs.salesProfit)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${state.lang === 'ml' ? 'വിൽപ്പന' : 'Sales'}: ${fmtINR(rs.sheetAndOttupal)}</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs text-slate-500 font-medium">${t('subsidyProfit')}</div>
+            <div class="text-2xl font-bold mt-1 text-emerald-700">${fmtINR(rs.totalProfit)}</div>
+            <div class="text-[11px] text-emerald-600 mt-1">+ ${state.lang === 'ml' ? 'സബ്സിഡി' : 'Subsidy'}: ${fmtINR(rs.subsidies)}</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs text-slate-500 font-medium">${t('lastSoldRate')}</div>
+            <div class="text-lg font-bold mt-1 text-slate-800">RSS-4: ₹${lastSheet.rate}/kg</div>
+            <div class="text-xs text-slate-500">${state.lang === 'ml' ? 'ഒട്ടുപാൽ' : 'Ottupal'}: ₹${lastOttupal.rate}/kg (${lastSheet.date})</div>
+          </div>
+          <div class="bg-gradient-to-br from-emerald-700 to-teal-800 text-white rounded-2xl p-4 shadow-sm">
+            <div class="text-xs text-emerald-100 font-medium">${t('combinedProfit')}</div>
+            <div class="text-2xl font-bold mt-1">${fmtINR(rs.totalProfit + cs.profit)}</div>
+            <div class="text-[11px] text-emerald-100 mt-1">🌳 ${fmtINR(rs.totalProfit)} &nbsp;|&nbsp; 🌴 ${fmtINR(cs.profit)}</div>
+          </div>
+        </div>
+
+        <!-- Market Rate & Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-bold text-sm">📊 ${t('kottayamMarket')}</h2>
+              <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">${state.marketRates.updatedAt}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <label class="space-y-1">
+                <span class="text-slate-500">RSS-4</span>
+                <input id="mrRss4" type="number" value="${state.marketRates.rss4}" class="w-full px-2 py-1.5 border rounded-lg font-bold text-slate-800" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-slate-500">RSS-5</span>
+                <input id="mrRss5" type="number" value="${state.marketRates.rss5}" class="w-full px-2 py-1.5 border rounded-lg font-bold text-slate-800" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-slate-500">${state.lang === 'ml' ? 'ഒട്ടുപാൽ' : 'Scrap'}</span>
+                <input id="mrOttupal" type="number" value="${state.marketRates.ottupal}" class="w-full px-2 py-1.5 border rounded-lg font-bold text-slate-800" />
+              </label>
+            </div>
+            <div class="text-xs px-3 py-2 rounded-xl ${diffRss > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}">
+              ${state.lang === 'ml'
+                ? `നിങ്ങളുടെ അവസാന വിൽപ്പനയേക്കാൾ മാർക്കറ്റ് ${diffRss >= 0 ? '₹' + diffRss + ' കൂടുതലാണ്' : '₹' + Math.abs(diffRss) + ' കുറവാണ്'}.`
+                : `Market is ₹${Math.abs(diffRss)}/kg ${diffRss >= 0 ? 'higher' : 'lower'} than your last sold rate.`}
+            </div>
+            <button onclick="saveMarketRates()" class="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold">${t('saveRates')}</button>
+
+            <div class="pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="text-xs font-bold text-slate-600">🔗 ${t('quickLinks')}</div>
+              <a href="https://rubberboard.gov.in" target="_blank" class="block text-xs text-emerald-700 hover:underline">• Rubber Board Official Portal ↗</a>
+              <a href="https://rpis.rubberboard.org.in" target="_blank" class="block text-xs text-emerald-700 hover:underline">• RPIS Support Price (താങ്ങുവില) ↗</a>
+              <a href="https://rubberboard.gov.in/public" target="_blank" class="block text-xs text-emerald-700 hover:underline">• RPS & Replanting Subsidies ↗</a>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col">
+            <h2 class="font-bold text-sm mb-3">📈 ${state.lang === 'ml' ? 'വരവ് - ചെലവ് താരതമ്യം' : 'Income vs Expense Overview'}</h2>
+            <div class="relative flex-1 min-h-[220px]">
+              <canvas id="profitChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tips & Reminders -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4">
+            <div class="font-bold text-sm text-sky-900">🌡️ ${t('yieldTip')}</div>
+            <p class="text-xs text-sky-800 mt-1 leading-relaxed">
+              ${state.lang === 'ml'
+                ? 'ഡിസംബർ മാസത്തിലെ തണുത്ത പ്രഭാതങ്ങളിൽ (20°C–24°C) ടാപ്പിംഗ് രാവിലെ 6:00–7:30 നകം ആരംഭിക്കുന്നത് കൂടുതൽ പാൽ (Yield) ലഭിക്കാൻ സഹായിക്കും.'
+                : 'Cool December mornings (20°C–24°C) favor higher latex yield when tapping begins between 6:00–7:30 AM.'}
+            </p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+            <div class="font-bold text-sm text-amber-900">🔔 ${t('reminders')}</div>
+            <ul class="text-xs text-amber-800 mt-1 space-y-1">
+              <li>• ${state.lang === 'ml' ? `അവസാന വളപ്രയോഗം: <b>${lastFert}</b> (അടുത്തത്: ജനുവരി/ഏപ്രിൽ)` : `Last Fertilizer: <b>${lastFert}</b> (Next check: Jan/Apr)`}</li>
+              <li>• ${state.lang === 'ml' ? 'മഴക്കാല സംരക്ഷണ (Rain Guard) സ്റ്റോക്ക് പരിശോധിക്കുക.' : 'Inspect Rain Guard stock before pre-monsoon.'}</li>
+            </ul>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAttendanceView() {
+      const attRows = [...state.attendance].sort((a, b) => b.date.localeCompare(a.date));
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-base">📅 ${t('markPresent')}</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-600">${t('date')}</label>
+              <input id="attDate" type="date" value="${todayISO()}" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600">${t('sheetCount')}</label>
+              <input id="attSheets" type="number" min="0" value="20" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div class="flex items-end">
+              <button onclick="saveAttendance()" class="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-sm font-semibold">${t('save')}</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-slate-600 mb-2">${t('plots')}</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${PLOTS.map(p => `
+                <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-emerald-50 text-xs font-medium">
+                  <input type="checkbox" name="attPlot" value="${p.id}" class="accent-emerald-700 w-4 h-4" />
+                  <span>${p[state.lang]}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <h2 class="font-bold text-sm mb-3">${t('recentAttendance')}</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-500">
+                <tr>
+                  <th class="p-2.5 rounded-l-lg">${t('date')}</th>
+                  <th class="p-2.5">${t('plot')}</th>
+                  <th class="p-2.5">${t('sheetCount')}</th>
+                  <th class="p-2.5">${t('dailyWage')}</th>
+                  <th class="p-2.5 rounded-r-lg"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${attRows.map(r => `
+                  <tr>
+                    <td class="p-2.5 font-medium">${r.date}</td>
+                    <td class="p-2.5">${plotLabel(r.plotId)}</td>
+                    <td class="p-2.5">${r.sheets}</td>
+                    <td class="p-2.5 font-semibold text-emerald-700">${fmtINR(getWageForPlotOnDate(r.plotId, r.date))}</td>
+                    <td class="p-2.5 text-right">
+                      <button onclick="deleteAttendance('${r.id}')" class="text-rose-500 hover:underline">✕</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWagesView() {
+      const gross = state.attendance.reduce((s, a) => s + getWageForPlotOnDate(a.plotId, a.date), 0);
+      const advance = state.adjustments.filter(a => a.type === 'advance').reduce((s, a) => s + Number(a.amount), 0);
+      const bonus = state.adjustments.filter(a => a.type === 'bonus').reduce((s, a) => s + Number(a.amount), 0);
+      const deduction = state.adjustments.filter(a => a.type === 'deduction').reduce((s, a) => s + Number(a.amount), 0);
+      const net = gross - advance + bonus - deduction;
+      const isPaid = !!state.paidWeeks['current'];
+
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-base">💰 ${t('wageTally')}</h2>
+            <span class="text-xs px-2.5 py-1 rounded-full font-semibold ${isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+              ${isPaid ? t('paid') : t('unpaid')}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+            <div class="p-3 bg-slate-50 rounded-xl"><div class="text-[11px] text-slate-500">${t('grossWage')}</div><div class="font-bold text-base mt-0.5">${fmtINR(gross)}</div></div>
+            <div class="p-3 bg-amber-50 rounded-xl"><div class="text-[11px] text-amber-700">${t('advance')}</div><div class="font-bold text-base mt-0.5 text-amber-800">-${fmtINR(advance)}</div></div>
+            <div class="p-3 bg-emerald-50 rounded-xl"><div class="text-[11px] text-emerald-700">${t('bonus')}</div><div class="font-bold text-base mt-0.5 text-emerald-800">+${fmtINR(bonus)}</div></div>
+            <div class="p-3 bg-rose-50 rounded-xl"><div class="text-[11px] text-rose-700">${t('deduction')}</div><div class="font-bold text-base mt-0.5 text-rose-800">-${fmtINR(deduction)}</div></div>
+            <div class="p-3 bg-emerald-700 text-white rounded-xl col-span-2 sm:col-span-1"><div class="text-[11px] text-emerald-100">${t('netPayable')}</div><div class="font-bold text-lg mt-0.5">${fmtINR(net)}</div></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="toggleWeekPaid()" class="px-4 py-2 rounded-xl text-xs font-semibold ${isPaid ? 'bg-slate-200 text-slate-700' : 'bg-emerald-700 text-white hover:bg-emerald-800'}">${isPaid ? t('unpaid') : t('markPaid')}</button>
+            <button onclick="shareWhatsappSlip(${gross}, ${advance}, ${bonus}, ${deduction}, ${net})" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-xs font-semibold">📲 ${t('shareWhatsapp')}</button>
+          </div>
+        </div>
+
+        ${state.role === 'owner' ? `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-sm">➕ ${t('addAdjustment')}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <select id="adjType" class="px-3 py-2 border rounded-xl text-sm">
+              <option value="advance">${t('advance')}</option>
+              <option value="bonus">${t('bonus')}</option>
+              <option value="deduction">${t('deduction')}</option>
+            </select>
+            <input id="adjAmount" type="number" placeholder="${t('amount')}" class="px-3 py-2 border rounded-xl text-sm" />
+            <input id="adjNote" type="text" placeholder="${t('note')}" class="px-3 py-2 border rounded-xl text-sm" />
+            <button onclick="saveAdjustment()" class="py-2 bg-emerald-700 text-white rounded-xl text-sm font-semibold">${t('save')}</button>
+          </div>
+        </div>` : ''}
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <div class="divide-y divide-slate-100 text-xs">
+            ${state.adjustments.map(a => `
+              <div class="py-2.5 flex items-center justify-between">
+                <div><span class="font-semibold">${a.date}</span> • <span class="capitalize">${a.type}</span> — ${a.note || ''}</div>
+                <div class="flex items-center gap-3">
+                  <span class="font-bold ${a.type === 'bonus' ? 'text-emerald-700' : 'text-rose-600'}">${a.type === 'bonus' ? '+' : '-'}${fmtINR(a.amount)}</span>
+                  ${state.role === 'owner' ? `<button onclick="deleteAdjustment('${a.id}')" class="text-slate-400 hover:text-rose-600">✕</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRubberIncomeView() {
+      const lastSheet = getLastSoldRate('sheet').rate;
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="font-bold text-base">📈 ${t('addIncome')}</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <input id="riDate" type="date" value="${todayISO()}" class="px-3 py-2 border rounded-xl" />
+            <select id="riCat" onchange="autoSuggestRate()" class="px-3 py-2 border rounded-xl">
+              ${RUBBER_INCOME_CATS.map(c => `<option value="${c.id}">${c[state.lang]}</option>`).join('')}
+            </select>
+            <input id="riWeight" type="number" oninput="calcIncomeTotal()" placeholder="${t('weight')}" class="px-3 py-2 border rounded-xl" />
+            <input id="riRate" type="number" oninput="calcIncomeTotal()" value="${lastSheet}" placeholder="${t('rate')}" class="px-3 py-2 border rounded-xl" />
+            <input id="riTotal" type="number" placeholder="${t('total')}" class="px-3 py-2 border rounded-xl font-bold" />
+            <input id="riNote" type="text" placeholder="${t('note')}" class="px-3 py-2 border rounded-xl" />
+          </div>
+          <button onclick="saveRubberIncome()" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-sm font-semibold">${t('save')}</button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-500">
+              <tr><th class="p-2.5">${t('date')}</th><th class="p-2.5">${t('category')}</th><th class="p-2.5">${t('weight')}</th><th class="p-2.5">${t('rate')}</th><th class="p-2.5">${t('total')}</th><th class="p-2.5"></th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${[...state.rubberIncome].sort((a, b) => b.date.localeCompare(a.date)).map(r => `
+                <tr>
+                  <td class="p-2.5">${r.date}</td>
+                  <td class="p-2.5 font-medium">${catLabel(RUBBER_INCOME_CATS, r.cat)}<div class="text-[10px] text-slate-400">${r.note || ''}</div></td>
+                  <td class="p-2.5">${r.weight || '-'}</td>
+                  <td class="p-2.5">${r.rate ? '₹' + r.rate : '-'}</td>
+                  <td class="p-2.5 font-bold text-emerald-700">${fmtINR(r.total)}</td>
+                  <td class="p-2.5 text-right"><button onclick="deleteRubberIncome('${r.id}')" class="text-rose-500">✕</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderRubberExpensesView() {
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="font-bold text-base">🧾 ${t('addExpense')}</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <input id="reDate" type="date" value="${todayISO()}" class="px-3 py-2 border rounded-xl" />
+            <select id="reCat" class="px-3 py-2 border rounded-xl">
+              ${RUBBER_EXPENSE_CATS.map(c => `<option value="${c.id}">${c[state.lang]}</option>`).join('')}
+            </select>
+            <select id="rePlot" class="px-3 py-2 border rounded-xl">
+              <option value="all">${t('allPlots')}</option>
+              ${PLOTS.map(p => `<option value="${p.id}">${p[state.lang]}</option>`).join('')}
+            </select>
+            <input id="reAmount" type="number" placeholder="${t('amount')}" class="px-3 py-2 border rounded-xl font-bold" />
+            <input id="reNote" type="text" placeholder="${t('note')}" class="px-3 py-2 border rounded-xl sm:col-span-2" />
+          </div>
+          <button onclick="saveRubberExpense()" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-sm font-semibold">${t('save')}</button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-500">
+              <tr><th class="p-2.5">${t('date')}</th><th class="p-2.5">${t('category')}</th><th class="p-2.5">${t('plot')}</th><th class="p-2.5">${t('amount')}</th><th class="p-2.5"></th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${[...state.rubberExpenses].sort((a, b) => b.date.localeCompare(a.date)).map(r => `
+                <tr>
+                  <td class="p-2.5">${r.date}</td>
+                  <td class="p-2.5 font-medium">${catLabel(RUBBER_EXPENSE_CATS, r.cat)}<div class="text-[10px] text-slate-400">${r.note || ''}</div></td>
+                  <td class="p-2.5">${plotLabel(r.plotId)}</td>
+                  <td class="p-2.5 font-bold text-rose-600">${fmtINR(r.amount)}</td>
+                  <td class="p-2.5 text-right"><button onclick="deleteRubberExpense('${r.id}')" class="text-rose-500">✕</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderBillScanView() {
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+          <div>
+            <h2 class="font-bold text-base">📷 ${t('ocrTitle')}</h2>
+            <p class="text-xs text-slate-500 mt-1">${t('ocrNote')}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="ocrFile" type="file" accept="image/*" class="text-xs" />
+            <button onclick="simulateOcrExtract()" class="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold">${t('extractData')}</button>
+          </div>
+          <div id="ocrForm" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-sm">
+            <input id="ocrDate" type="date" value="${todayISO()}" class="px-3 py-2 border rounded-xl" />
+            <select id="ocrCat" class="px-3 py-2 border rounded-xl">
+              ${RUBBER_INCOME_CATS.map(c => `<option value="${c.id}">${c[state.lang]}</option>`).join('')}
+            </select>
+            <input id="ocrWeight" type="number" placeholder="${t('weight')}" class="px-3 py-2 border rounded-xl" />
+            <input id="ocrAmount" type="number" placeholder="${t('total')}" class="px-3 py-2 border rounded-xl font-bold" />
+            <input id="ocrBillNo" type="text" placeholder="Bill No." class="px-3 py-2 border rounded-xl sm:col-span-2" />
+            <button onclick="saveOcrToLedger()" class="py-2 bg-emerald-700 text-white rounded-xl font-semibold sm:col-span-2">${t('saveToLedger')}</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+          <h3 class="font-bold text-sm mb-2">🧹 ${t('tempScans')}</h3>
+          <div class="divide-y divide-slate-100 text-xs">
+            ${state.tempScans.map(s => {
+              const daysLeft = Math.max(0, Math.ceil((new Date(s.expiresAt).getTime() - Date.now()) / 86400000));
+              return `<div class="py-2 flex justify-between"><span>${s.fileName} (${s.date}) — ${fmtINR(s.amount)}</span><span class="text-amber-700 font-semibold">${daysLeft}d left</span></div>`;
+            }).join('') || `<div class="py-2 text-slate-400">—</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCoconutDashboard() {
+      const cs = calcCocoStats();
+      let nextMsg = '—';
+      if (cs.lastHarvest) {
+        const nextDate = new Date(new Date(cs.lastHarvest).getTime() + 50 * 86400000);
+        const diff = Math.ceil((nextDate.getTime() - Date.now()) / 86400000);
+        nextMsg = `${nextDate.toISOString().slice(0, 10)} (${diff >= 0 ? diff + ' ' + t('daysLeft') : Math.abs(diff) + 'd ' + t('overdue')})`;
+      }
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs text-slate-500">${t('cocoIncomeTotal')}</div>
+            <div class="text-2xl font-bold text-emerald-700 mt-1">${fmtINR(cs.income)}</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs text-slate-500">${t('cocoExpenseTotal')}</div>
+            <div class="text-2xl font-bold text-rose-600 mt-1">${fmtINR(cs.expenses)}</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+            <div class="text-xs text-slate-500">${t('cocoProfit')}</div>
+            <div class="text-2xl font-bold mt-1 ${cs.profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtINR(cs.profit)}</div>
+          </div>
+          <div class="bg-amber-50 rounded-2xl p-4 border border-amber-200">
+            <div class="text-xs text-amber-800 font-semibold">🌴 ${t('nextHarvest')}</div>
+            <div class="text-sm font-bold text-amber-900 mt-1">${nextMsg}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCocoIncomeView() {
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="font-bold text-base">🥥 ${t('cocoIncome')}</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <input id="ciDate" type="date" value="${todayISO()}" class="px-3 py-2 border rounded-xl" />
+            <select id="ciCat" class="px-3 py-2 border rounded-xl">
+              ${COCO_INCOME_CATS.map(c => `<option value="${c.id}">${c[state.lang]}</option>`).join('')}
+            </select>
+            <input id="ciQty" type="number" placeholder="${t('qty')} / Kg" class="px-3 py-2 border rounded-xl" />
+            <input id="ciRate" type="number" placeholder="${t('rate')}" class="px-3 py-2 border rounded-xl" />
+            <input id="ciTotal" type="number" placeholder="${t('total')}" class="px-3 py-2 border rounded-xl font-bold" />
+            <input id="ciNote" type="text" placeholder="${t('note')}" class="px-3 py-2 border rounded-xl" />
+          </div>
+          <button onclick="saveCocoIncome()" class="px-5 py-2.5 bg-emerald-700 text-white rounded-xl text-sm font-semibold">${t('save')}</button>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 divide-y divide-slate-100 text-xs">
+          ${state.cocoIncome.map(r => `
+            <div class="py-2.5 flex justify-between">
+              <div><b>${r.date}</b> • ${catLabel(COCO_INCOME_CATS, r.cat)} (${r.qty || r.weight})</div>
+              <div class="font-bold text-emerald-700">${fmtINR(r.total)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderCocoExpensesView() {
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="font-bold text-base">🧾 ${t('cocoExpenses')}</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <input id="ceDate" type="date" value="${todayISO()}" class="px-3 py-2 border rounded-xl" />
+            <select id="ceCat" class="px-3 py-2 border rounded-xl">
+              ${COCO_EXPENSE_CATS.map(c => `<option value="${c.id}">${c[state.lang]}</option>`).join('')}
+            </select>
+            <input id="ceAmount" type="number" placeholder="${t('amount')}" class="px-3 py-2 border rounded-xl font-bold" />
+            <input id="ceNote" type="text" placeholder="${t('note')}" class="px-3 py-2 border rounded-xl sm:col-span-3" />
+          </div>
+          <button onclick="saveCocoExpense()" class="px-5 py-2.5 bg-emerald-700 text-white rounded-xl text-sm font-semibold">${t('save')}</button>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 divide-y divide-slate-100 text-xs">
+          ${state.cocoExpenses.map(r => `
+            <div class="py-2.5 flex justify-between">
+              <div><b>${r.date}</b> • ${catLabel(COCO_EXPENSE_CATS, r.cat)} — ${r.note || ''}</div>
+              <div class="font-bold text-rose-600">${fmtINR(r.amount)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // PIN change + "install as app" cards (shown above the backup card in Settings)
+    function securityCardsHTML() {
+      const ml = state.lang === 'ml';
+      const installBtn = deferredInstall
+        ? `<button onclick="installApp()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold">📲 ${ml ? 'ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക' : 'Install App'}</button>`
+        : '';
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-sm">🔐 ${ml ? 'ഓണർ PIN മാറ്റുക' : 'Change Owner PIN'}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-sm">
+            <input id="curPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="${ml ? 'നിലവിലെ PIN' : 'Current PIN'}" class="px-3 py-2 border rounded-xl" />
+            <input id="newPin1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="${ml ? 'പുതിയ PIN' : 'New PIN'}" class="px-3 py-2 border rounded-xl" />
+            <input id="newPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="${ml ? 'പുതിയ PIN വീണ്ടും' : 'Repeat new PIN'}" class="px-3 py-2 border rounded-xl" />
+            <button onclick="changeOwnerPin()" class="py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-semibold">${t('save')}</button>
+          </div>
+          <p class="text-[11px] text-slate-400">${ml ? 'PIN 4–8 അക്കങ്ങൾ. PIN ഫോണിൽ എൻക്രിപ്റ്റ് (hash) ചെയ്താണ് സൂക്ഷിക്കുന്നത്.' : 'PIN is 4–8 digits and stored only as a hash on this phone.'}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-2">
+          <h3 class="font-bold text-sm">📱 ${ml ? 'ഹോം സ്ക്രീനിൽ ആപ്പ് ആയി ചേർക്കുക' : 'Add to Home Screen'}</h3>
+          ${installBtn}
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            ${ml
+              ? 'Android Chrome: മെനു (⋮) → "Install app" / "Add to Home screen". iPhone Safari: Share ബട്ടൺ → "Add to Home Screen".'
+              : 'Android Chrome: menu (⋮) → "Install app" / "Add to Home screen". iPhone Safari: Share → "Add to Home Screen".'}
+          </p>
+        </div>
+      `;
+    }
+
+    function renderSettingsView() {
+      const lb = state.lastBackupDate
+        ? `<span class="text-emerald-700 font-semibold">${new Date(state.lastBackupDate).toLocaleString()}</span>`
+        : `<span class="text-rose-600 font-semibold">${t('notBackedUp')}</span>`;
+      return `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-base">💾 ${t('settings')} & Backup</h2>
+          <div class="text-sm">${t('lastBackup')}: ${lb}</div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="downloadJsonBackup()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold">⬇️ ${t('downloadJson')}</button>
+            <label class="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-semibold cursor-pointer">
+              ⬆️ ${t('restoreJson')}
+              <input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="hidden" />
+            </label>
+            <button onclick="exportCSV()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold">📄 ${t('exportCsv')}</button>
+            <button onclick="resetDemoData()" class="px-4 py-2 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold">↺ ${t('clearDemo')}</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-sm">💰 ${t('wageHistory')}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-sm">
+            <select id="whPlot" class="px-3 py-2 border rounded-xl">
+              ${PLOTS.map(p => `<option value="${p.id}">${p[state.lang]}</option>`).join('')}
+            </select>
+            <input id="whDate" type="date" value="${todayISO()}" class="px-3 py-2 border rounded-xl" />
+            <input id="whRate" type="number" placeholder="${t('dailyWage')}" class="px-3 py-2 border rounded-xl" />
+            <button onclick="addWageHistory()" class="py-2 bg-emerald-700 text-white rounded-xl font-semibold">${t('updateWage')}</button>
+          </div>
+          <div class="divide-y divide-slate-100 text-xs">
+            ${[...state.wageHistory].sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate)).map(w => `
+              <div class="py-2 flex justify-between">
+                <span><b>${plotLabel(w.plotId)}</b> (${t('effectiveDate')}: ${w.effectiveDate})</span>
+                <span class="font-bold text-emerald-700">${fmtINR(w.rate)}/day</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 9. ACTION HANDLERS
+    // =========================================================
+    function saveMarketRates() {
+      state.marketRates.rss4 = Number(document.getElementById('mrRss4').value) || 0;
+      state.marketRates.rss5 = Number(document.getElementById('mrRss5').value) || 0;
+      state.marketRates.ottupal = Number(document.getElementById('mrOttupal').value) || 0;
+      state.marketRates.updatedAt = todayISO();
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+
+    function saveAttendance() {
+      const date = document.getElementById('attDate').value;
+      const sheets = Number(document.getElementById('attSheets').value) || 0;
+      const checked = [...document.querySelectorAll('input[name="attPlot"]:checked')].map(el => el.value);
+      if (!date || checked.length === 0) return showToast('Select date and at least one plot');
+      checked.forEach(plotId => {
+        state.attendance.push({ id: 'att_' + Date.now() + Math.random(), date, plotId, sheets, by: state.role });
+        addNotification(`${state.role === 'owner' ? 'ഓണർ' : 'ടാപ്പർ'} ${plotLabel(plotId)}-ൽ പ്രസന്റ് ഇട്ടു (${sheets} ഷീറ്റ്).`, `${state.role} marked present at ${plotLabel(plotId)} (${sheets} sheets).`);
+      });
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+    function deleteAttendance(id) {
+      state.attendance = state.attendance.filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+
+    function saveAdjustment() {
+      const type = document.getElementById('adjType').value;
+      const amount = Number(document.getElementById('adjAmount').value) || 0;
+      const note = document.getElementById('adjNote').value;
+      if (!amount) return;
+      state.adjustments.unshift({ id: 'adj_' + Date.now(), date: todayISO(), type, amount, note });
+      addNotification(`ഓണർ ${fmtINR(amount)} (${type}) രേഖപ്പെടുത്തി.`, `Owner recorded ${fmtINR(amount)} (${type}).`);
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+    function deleteAdjustment(id) {
+      state.adjustments = state.adjustments.filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+    function toggleWeekPaid() {
+      state.paidWeeks['current'] = !state.paidWeeks['current'];
+      saveState();
+      render();
+    }
+    function shareWhatsappSlip(gross, adv, bonus, ded, net) {
+      const msg = `*കൃഷി (Krishi) - കൂലി സ്ലിപ്പ്*\nതീയതി: ${todayISO()}\n------------------\nമൊത്തം കൂലി: ₹${gross}\nമുൻകൂർ: -₹${adv}\nബോണസ്: +₹${bonus}\nകിഴിവ്: -₹${ded}\n*ആകെ നൽകേണ്ടത്: ₹${net}*`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function autoSuggestRate() {
+      const cat = document.getElementById('riCat').value;
+      if (cat === 'sheet' || cat === 'ottupal') {
+        document.getElementById('riRate').value = getLastSoldRate(cat).rate;
+        calcIncomeTotal();
+      }
+    }
+    function calcIncomeTotal() {
+      const w = Number(document.getElementById('riWeight').value) || 0;
+      const r = Number(document.getElementById('riRate').value) || 0;
+      if (w && r) document.getElementById('riTotal').value = Math.round(w * r);
+    }
+    function saveRubberIncome() {
+      const date = document.getElementById('riDate').value;
+      const cat = document.getElementById('riCat').value;
+      const weight = Number(document.getElementById('riWeight').value) || 0;
+      const rate = Number(document.getElementById('riRate').value) || 0;
+      const total = Number(document.getElementById('riTotal').value) || Math.round(weight * rate);
+      const note = document.getElementById('riNote').value;
+      if (!total) return;
+      state.rubberIncome.push({ id: 'ri_' + Date.now(), date, cat, qty: 0, weight, rate, total, note });
+      addNotification(`${catLabel(RUBBER_INCOME_CATS, cat)} ${fmtINR(total)} ചേർത്തു.`, `Added ${catLabel(RUBBER_INCOME_CATS, cat)} ${fmtINR(total)}.`);
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+    function deleteRubberIncome(id) {
+      state.rubberIncome = state.rubberIncome.filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+
+    function saveRubberExpense() {
+      const date = document.getElementById('reDate').value;
+      const cat = document.getElementById('reCat').value;
+      const plotId = document.getElementById('rePlot').value;
+      const amount = Number(document.getElementById('reAmount').value) || 0;
+      const note = document.getElementById('reNote').value;
+      if (!amount) return;
+      state.rubberExpenses.push({ id: 're_' + Date.now(), date, cat, plotId, amount, note });
+      addNotification(`ചെലവ്: ${catLabel(RUBBER_EXPENSE_CATS, cat)} ${fmtINR(amount)}`, `Expense: ${catLabel(RUBBER_EXPENSE_CATS, cat)} ${fmtINR(amount)}`);
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+    function deleteRubberExpense(id) {
+      state.rubberExpenses = state.rubberExpenses.filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+
+    function simulateOcrExtract() {
+      document.getElementById('ocrForm').classList.remove('hidden');
+      document.getElementById('ocrWeight').value = 30;
+      document.getElementById('ocrAmount').value = 5670;
+      document.getElementById('ocrBillNo').value = 'INV-' + Math.floor(1000 + Math.random() * 9000);
+    }
+    function saveOcrToLedger() {
+      const date = document.getElementById('ocrDate').value;
+      const cat = document.getElementById('ocrCat').value;
+      const weight = Number(document.getElementById('ocrWeight').value) || 0;
+      const total = Number(document.getElementById('ocrAmount').value) || 0;
+      const billNo = document.getElementById('ocrBillNo').value;
+      const f = document.getElementById('ocrFile').files[0];
+      if (!total) return;
+      state.rubberIncome.push({ id: 'ri_' + Date.now(), date, cat, qty: 0, weight, rate: weight ? Math.round(total / weight) : 0, total, note: `OCR ${billNo}` });
+      state.tempScans.unshift({
+        id: 'ts_' + Date.now(),
+        fileName: f ? f.name : 'scanned_bill.jpg',
+        date, cat, amount: total,
+        expiresAt: new Date(Date.now() + 7 * 86400000).toISOString()
+      });
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+
+    function saveCocoIncome() {
+      const date = document.getElementById('ciDate').value;
+      const cat = document.getElementById('ciCat').value;
+      const qty = Number(document.getElementById('ciQty').value) || 0;
+      const rate = Number(document.getElementById('ciRate').value) || 0;
+      const total = Number(document.getElementById('ciTotal').value) || Math.round(qty * rate);
+      const note = document.getElementById('ciNote').value;
+      if (!total) return;
+      state.cocoIncome.push({ id: 'ci_' + Date.now(), date, cat, qty, weight: 0, rate, total, note });
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+    function saveCocoExpense() {
+      const date = document.getElementById('ceDate').value;
+      const cat = document.getElementById('ceCat').value;
+      const amount = Number(document.getElementById('ceAmount').value) || 0;
+      const note = document.getElementById('ceNote').value;
+      if (!amount) return;
+      state.cocoExpenses.push({ id: 'ce_' + Date.now(), date, cat, amount, note });
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+
+    function addWageHistory() {
+      const plotId = document.getElementById('whPlot').value;
+      const effectiveDate = document.getElementById('whDate').value;
+      const rate = Number(document.getElementById('whRate').value) || 0;
+      if (!effectiveDate || !rate) return;
+      state.wageHistory.push({ plotId, effectiveDate, rate });
+      saveState();
+      showToast(t('savedMsg'));
+      render();
+    }
+
+    function resetDemoData() {
+      const ml = state.lang === 'ml';
+      if (!confirm(ml ? 'എല്ലാ ഡാറ്റയും ഓണർ PIN-ഉം മായ്ക്കും. തുടരണോ?' : 'This erases all data and the owner PIN. Continue?')) return;
+      state = getSeedState();
+      saveState();
+      showToast(ml ? 'റീസെറ്റ് ചെയ്തു' : 'Reset done');
+      render();
+    }
+
+    function initChart() {
+      const canvas = document.getElementById('profitChart');
+      if (!canvas) return;
+      if (profitChartInstance) profitChartInstance.destroy();
+      const rs = calcRubberStats();
+      profitChartInstance = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: state.lang === 'ml'
+            ? ['വിൽപ്പന', 'സബ്സിഡി', 'ചെലവുകൾ', 'കൂലി', 'അറ്റ ലാഭം']
+            : ['Sales', 'Subsidy', 'Expenses', 'Wages', 'Net Profit'],
+          datasets: [{
+            label: 'INR (₹)',
+            data: [rs.sheetAndOttupal, rs.subsidies, rs.expenses, rs.wages, rs.totalProfit],
+            backgroundColor: ['#059669', '#0d9488', '#e11d48', '#d97706', '#047857'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    // =========================================================
+    // 10. MAIN RENDER
+    // =========================================================
+    function render() {
+      checkBackupBanner();
+      renderHeader();
+
+      // First run (or old data without a PIN): choose Owner / Tapper before anything is shown
+      const setupModal = document.getElementById('setupModal');
+      if (state.role === 'setup') {
+        setupModal.classList.remove('hidden');
+        document.getElementById('appMain').innerHTML = '';
+        return;
+      }
+      setupModal.classList.add('hidden');
+
+      const main = document.getElementById('appMain');
+      if (state.module === 'coconut' && state.role === 'owner') {
+        if (state.tab === 'dashboard') main.innerHTML = renderCoconutDashboard();
+        else if (state.tab === 'coco_income') main.innerHTML = renderCocoIncomeView();
+        else if (state.tab === 'coco_expenses') main.innerHTML = renderCocoExpensesView();
+        else if (state.tab === 'settings') main.innerHTML = securityCardsHTML() + renderSettingsView();
+        return;
+      }
+      if (state.tab === 'dashboard') {
+        main.innerHTML = renderRubberDashboard();
+        initChart();
+      } else if (state.tab === 'attendance') main.innerHTML = renderAttendanceView();
+      else if (state.tab === 'wages') main.innerHTML = renderWagesView();
+      else if (state.tab === 'income') main.innerHTML = renderRubberIncomeView();
+      else if (state.tab === 'expenses') main.innerHTML = renderRubberExpensesView();
+      else if (state.tab === 'scan') main.innerHTML = renderBillScanView();
+      else if (state.tab === 'settings') main.innerHTML = securityCardsHTML() + renderSettingsView();
+    }
+
+    // =========================================================
+    // 11. PWA: service worker + install button
+    // =========================================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstall = e;
+      if (state.tab === 'settings') render();
+    });
+    function installApp() {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); });
+    }
+    window.addEventListener('appinstalled', () => { deferredInstall = null; });
+
+    window.addEventListener('load', render);
+  </script>
+</body>
+</html>
