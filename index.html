@@ -114,9 +114,9 @@
           <span class="text-emerald-600 text-xs font-bold">→</span>
         </button>
         <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2">
-          <div class="font-semibold text-sm">👑 <span data-i18n="ownerRole">ഓണർ (Owner - PIN: 1234)</span></div>
+          <div class="font-semibold text-sm">👑 <span data-i18n="ownerRole">ഓണർ (ഓണർ (Owner PIN))</span></div>
           <div class="flex gap-2">
-            <input id="ownerPinInput" type="password" inputmode="numeric" placeholder="PIN (1234)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" />
+            <input id="ownerPinInput" type="password" inputmode="numeric" placeholder="PIN (ഓണർ PIN നൽകുക)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" />
             <button onclick="verifyOwnerPin()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold" data-i18n="login">ലോഗിൻ</button>
           </div>
         </div>
@@ -137,7 +137,7 @@
         cocoIncome: 'തേങ്ങ വരുമാനം', cocoExpenses: 'ചെലവുകൾ',
         backupNow: 'ഇപ്പോൾ ബാക്കപ്പ് എടുക്കുക',
         notifications: 'അറിയിപ്പുകൾ', markAllRead: 'എല്ലാം വായിച്ചതായി അടയാളപ്പെടുത്തുക',
-        switchRole: 'റോൾ മാറ്റുക', tapperRole: 'ടാപ്പർ (Tapper)', ownerRole: 'ഓണർ (Owner - PIN: 1234)',
+        switchRole: 'റോൾ മാറ്റുക', tapperRole: 'ടാപ്പർ (Tapper)', ownerRole: 'ഓണർ (ഓണർ (Owner PIN))',
         tapperDesc: 'ഹാജർ, ഷീറ്റ് എണ്ണം, സ്വന്തം കൂലി ടാലി മാത്രം',
         authPlaceholder: 'Google Auth-ready ഡെമോ ആക്സസ്. ക്ലൗഡ് സിങ്കിൽ Firebase/Supabase Gmail ലോഗിൻ ചേർക്കാം.',
         login: 'ലോഗിൻ',
@@ -190,7 +190,7 @@
         cocoIncome: 'Coconut Income', cocoExpenses: 'Expenses',
         backupNow: 'Backup Now',
         notifications: 'Notifications', markAllRead: 'Mark all read',
-        switchRole: 'Switch Role', tapperRole: 'Tapper', ownerRole: 'Owner (PIN: 1234)',
+        switchRole: 'Switch Role', tapperRole: 'Tapper', ownerRole: 'Owner (ഓണർ (Owner PIN))',
         tapperDesc: 'Attendance, sheet count & own wage tally only',
         authPlaceholder: 'Google Auth-ready demo access. Connect Firebase/Supabase Gmail login for live cloud sync.',
         login: 'Login',
@@ -464,11 +464,11 @@
     }
     function verifyOwnerPin() {
       const pin = document.getElementById('ownerPinInput').value.trim();
-      if (pin === '1234') {
+      if (pin === 'ഓണർ (Owner PIN)') {
         setRole('owner');
         showToast(state.lang === 'ml' ? 'ഓണർ മോഡിലേക്ക് മാറി' : 'Switched to Owner mode');
       } else {
-        showToast(state.lang === 'ml' ? 'തെറ്റായ PIN (1234 ഉപയോഗിക്കുക)' : 'Invalid PIN (use 1234)');
+        showToast(state.lang === 'ml' ? 'തെറ്റായ PIN (ഓണർ PIN നൽകുക ഉപയോഗിക്കുക)' : 'Invalid PIN (use ഓണർ PIN നൽകുക)');
       }
     }
 
